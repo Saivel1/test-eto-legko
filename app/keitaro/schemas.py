@@ -20,6 +20,7 @@ class StreamFilters(BaseModel):
 
 
 class Offers(BaseModel):
+    id: int | None = None
     offer_id: int
     share: int
 
@@ -41,3 +42,12 @@ class CreateStreamRequestKeitaro(BaseModel):
 
     filters: list[StreamFilters] | None = None
     offers: list[Offers] | None = None
+
+
+class StreamResponse(BaseModel):
+    id: int
+    type: str
+    name: str
+    campaign_id: int
+    weight: int
+    offers: list[Offers]

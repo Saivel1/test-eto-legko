@@ -26,3 +26,11 @@ class CreateCampaignRequest(BaseModel):
             raise ValueError(f"Unknown geo codes: {unknown}")
         return v
 
+
+class OfferToCalculate(BaseModel):
+    name: str
+    offer_id: int
+    share: int
+
+    pinned: bool = False
+

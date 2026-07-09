@@ -27,3 +27,8 @@ fastapi_app.include_router(router=router, prefix="/api/v1")
 @fastapi_app.get("/campaigns/create")
 async def campaign_create_page(request: Request):
     return templates.TemplateResponse(request, "campaign_create.html")
+
+
+@fastapi_app.get("/campaigns/{id}/streams")
+async def campaign_streams_page(request: Request, id: int):
+    return templates.TemplateResponse(request, "campaign_streams.html", {"id": id})

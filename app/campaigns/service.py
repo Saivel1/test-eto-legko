@@ -6,6 +6,7 @@ from app.campaigns.schemas import (
     CreateCampaignRequest,
     DefaultsResponse,
     OffersResponse,
+    OfferToCalculate
 )
 from app.keitaro.client import keitaro_client
 from app.keitaro.consts import COUNTRIES
@@ -13,7 +14,8 @@ from app.keitaro.schemas import (
     CreateCampaignRequestKeitaro,
     CreateCampaignResponetKeitaro,
     CreateStreamRequestKeitaro,
-    Offers
+    Offers,
+    StreamResponse
 )
 
 
@@ -71,3 +73,35 @@ async def create_defaut_campaign(payload: CreateCampaignRequest) -> int:
     await keitaro_client.create_stream(payload=offer_flow.model_dump(by_alias=True))
 
     return company_res_py.id
+
+
+async def get_campaign_streams(id: int):
+    res = await keitaro_client.get_campaign_streams(id=id)
+    res_list = [StreamResponse.model_validate(c) for c in res]
+
+    return res_list
+
+
+def calculate_shares(data: list[OfferToCalculate]):
+    TOTAL = 100
+    
+    pinned_share = [x.share for x in data if x.pinned]
+    not_pinned = [x for x in data if not x.pinned]
+
+    new_total = TOTAL - sum(pinned_share)
+    if new_total < 0:
+        raise HTTPException(status_code=422, detail="Share of pinned offers can not be more then 100%")
+    
+    chunk = new_total // len(not_pinned)
+
+    for obj in not_pinned:
+        new_total -= chunk
+        if chunk > new_total > 0:
+            chunk += new_total
+
+        obj.share = chunk
+
+    return data
+
+    
+

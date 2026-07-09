@@ -140,7 +140,13 @@ form.addEventListener("submit", async (event) => {
             return;
         }
 
-        payloadPreview.textContent = `Кампания создана, id: ${data}`;
+        payloadPreview.textContent = "";
+        payloadPreview.append(`Кампания создана, id: ${data}. `);
+        const streamsLink = document.createElement("a");
+        streamsLink.href = `/campaigns/${data}/streams`;
+        streamsLink.textContent = "Посмотреть стримы";
+        payloadPreview.appendChild(streamsLink);
+
         form.reset();
         selectedGeos.clear();
         renderPins();

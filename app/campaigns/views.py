@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.campaigns import service
-from app.campaigns.schemas import DefaultsResponse, CreateCampaignRequest
+from app.campaigns.schemas import DefaultsResponse, CreateCampaignRequest, OfferToCalculate
 
 router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 
@@ -24,9 +24,18 @@ async def create_campaign(
 
 
 @router.get(
-    ""
+    "/offers"
 )
 async def get_campaigns_offers(
     id: int    
 ):
-    pass
+    return await service.get_campaign_streams(id=id)
+
+
+@router.post(
+    "/calculate"
+)
+async def calculate_share(
+    data: list[OfferToCalculate]
+):
+    return service.calculate_shares(data=data)

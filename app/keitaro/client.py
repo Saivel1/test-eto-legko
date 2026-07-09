@@ -38,9 +38,12 @@ class KeitaroClient:
         response = await self._client.get("/offers")
         response.raise_for_status()
         return response.json()
-
     
 
+    async def get_campaign_streams(self, id: int) -> list[dict]:
+        response = await self._client.get(f"/campaigns/{id}/streams")
+        response.raise_for_status()
+        return response.json()
 
-
+    
 keitaro_client = KeitaroClient()

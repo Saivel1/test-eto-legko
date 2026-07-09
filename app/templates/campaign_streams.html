@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Стримы кампании{% endblock %}
+
+{% block content %}
+<h1>Стримы кампании #{{ id }}</h1>
+
+<div class="page-toolbar">
+    <button type="button" id="clear-btn" class="page-toolbar__button page-toolbar__button--danger">Clear</button>
+    <button type="button" id="fetch-kt-btn" class="page-toolbar__button">Fetch from KT</button>
+</div>
+
+<div id="streams-list" class="streams-list">
+    <p class="streams-list__loading">Загрузка...</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.CAMPAIGN_ID = {{ id }};
+</script>
+<script src="/static/js/campaign_streams.js"></script>
+{% endblock %}
