@@ -1,6 +1,7 @@
 const streamsList = document.getElementById("streams-list");
 const fetchKtBtn = document.getElementById("fetch-kt-btn");
 const clearBtn = document.getElementById("clear-btn");
+const pushKtBtn = document.getElementById("push-kt-btn");
 
 let cachedStreams = [];
 let cachedOfferNames = new Map();
@@ -37,13 +38,30 @@ function clearAllOffersState() {
     keysToRemove.forEach((key) => localStorage.removeItem(key));
 }
 
+function unpushedChangesKey() {
+    return `unpushed_changes_campaign_${window.CAMPAIGN_ID}`;
+}
+
+function hasUnpushedChanges() {
+    return localStorage.getItem(unpushedChangesKey()) === "1";
+}
+
+function setUnpushedChanges(value) {
+    if (value) {
+        localStorage.setItem(unpushedChangesKey(), "1");
+    } else {
+        localStorage.removeItem(unpushedChangesKey());
+    }
+}
+
 function defaultOffersState(stream, offerNames) {
     return stream.offers.map((offer) => ({
         offerId: offer.offer_id,
         offerName: offerNames.get(offer.offer_id) ?? `Оффер #${offer.offer_id}`,
         share: offer.share,
-        pinned: false,
+        pinned: Boolean(offer.pinned),
         pending: false,
+        archived: Boolean(offer.archived),
     }));
 }
 
@@ -74,6 +92,7 @@ async function recalculate(stream, state) {
         offer_id: o.offerId,
         share: o.share,
         pinned: o.pinned,
+        archived: o.archived,
     }));
 
     const response = await fetch("/api/v1/campaigns/calculate", {
@@ -97,8 +116,9 @@ async function recalculate(stream, state) {
 
 async function addOfferAndRecalculate(stream, offerNames, offerId, offerName) {
     const state = ensureOffersState(stream, offerNames);
-    state.push({ offerId, offerName, share: 0, pinned: false, pending: true });
+    state.push({ offerId, offerName, share: 0, pinned: false, pending: true, archived: false });
     await recalculate(stream, state);
+    setUnpushedChanges(true);
 }
 
 async function removeOfferAndRecalculate(stream, index) {
@@ -110,10 +130,32 @@ async function removeOfferAndRecalculate(stream, index) {
 
     if (state.length === 0) {
         setOffersState(stream.id, state);
+        setUnpushedChanges(true);
         return;
     }
 
     await recalculate(stream, state);
+    setUnpushedChanges(true);
+}
+
+async function archiveOfferAndRecalculate(stream, offerNames, index) {
+    const state = ensureOffersState(stream, offerNames);
+    if (!state[index] || state[index].pending) {
+        return;
+    }
+    state[index].archived = true;
+    await recalculate(stream, state);
+    setUnpushedChanges(true);
+}
+
+async function bringBackOfferAndRecalculate(stream, offerNames, index) {
+    const state = ensureOffersState(stream, offerNames);
+    if (!state[index] || !state[index].archived) {
+        return;
+    }
+    state[index].archived = false;
+    await recalculate(stream, state);
+    setUnpushedChanges(true);
 }
 
 async function clearPendingAndRecalculate(stream) {
@@ -122,6 +164,9 @@ async function clearPendingAndRecalculate(stream) {
         return;
     }
     const filtered = state.filter((o) => !o.pending);
+    filtered.forEach((o) => {
+        o.archived = false;
+    });
 
     if (filtered.length === 0) {
         setOffersState(stream.id, filtered);
@@ -138,52 +183,94 @@ async function clearAllPending() {
     }
 }
 
-function buildOfferOptions(select, offers) {
-    select.innerHTML = "";
+async function pushStreamToKT(stream, state) {
+    const payload = state.map((o) => ({
+        offer_id: o.offerId,
+        share: o.share,
+        pinned: o.pinned,
+        archived: o.archived,
+    }));
 
-    if (offers.length === 0) {
-        const option = document.createElement("option");
-        option.value = "";
-        option.disabled = true;
-        option.selected = true;
-        option.textContent = "Нет доступных офферов";
-        select.appendChild(option);
-        return;
-    }
+    const response = await fetch(`/api/v1/campaigns/offers?id=${stream.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
 
-    for (const offer of offers) {
-        const option = document.createElement("option");
-        option.value = offer.id;
-        option.textContent = offer.name;
-        select.appendChild(option);
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data));
     }
+}
+
+async function pushAllPending() {
+    const withOffers = cachedStreams.filter((stream) => stream.offers && stream.offers.length > 0);
+    for (const stream of withOffers) {
+        const state = getOffersState(stream.id);
+        if (state) {
+            await pushStreamToKT(stream, state);
+        }
+    }
+}
+
+function updateToolbarVisibility() {
+    const pending = hasUnpushedChanges();
+    clearBtn.hidden = !pending;
+    pushKtBtn.hidden = !pending;
 }
 
 function buildAddOffer(offers, offerNames, targetStream) {
     const wrapper = document.createElement("div");
     wrapper.className = "add-offer";
 
-    const select = document.createElement("select");
-    select.className = "add-offer__select";
-    buildOfferOptions(select, offers);
+    const usedOfferIds = new Set(
+        targetStream ? getDisplayOffers(targetStream, offerNames).map((entry) => entry.offerId) : []
+    );
+    const availableOffers = offers.filter((offer) => !usedOfferIds.has(offer.id));
+    const canAdd = Boolean(targetStream) && availableOffers.length > 0;
+
+    const datalistId = "add-offer-datalist";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "add-offer__input";
+    input.placeholder = canAdd ? "Название оффера" : "Нет доступных офферов";
+    input.autocomplete = "off";
+    input.setAttribute("list", datalistId);
+    input.disabled = !canAdd;
+
+    const datalist = document.createElement("datalist");
+    datalist.id = datalistId;
+    for (const offer of availableOffers) {
+        const option = document.createElement("option");
+        option.value = offer.name;
+        datalist.appendChild(option);
+    }
 
     const button = document.createElement("button");
     button.type = "button";
     button.className = "add-offer__button";
     button.textContent = "Добавить";
-    button.disabled = !targetStream;
+    button.disabled = !canAdd;
     button.addEventListener("click", async () => {
         if (!targetStream) {
             return;
         }
-        const option = select.selectedOptions[0];
-        if (!option || !option.value) {
+        const typedName = input.value.trim();
+        if (!typedName) {
+            return;
+        }
+        const matchedOffer = availableOffers.find(
+            (offer) => offer.name.toLowerCase() === typedName.toLowerCase()
+        );
+        if (!matchedOffer) {
+            alert(`Оффер "${typedName}" не найден среди доступных`);
             return;
         }
 
         button.disabled = true;
         try {
-            await addOfferAndRecalculate(targetStream, offerNames, Number(option.value), option.textContent);
+            await addOfferAndRecalculate(targetStream, offerNames, matchedOffer.id, matchedOffer.name);
             renderStreams(cachedStreams, cachedOfferNames, cachedOffers);
         } catch (error) {
             alert(`Не удалось пересчитать доли: ${error.message}`);
@@ -191,7 +278,8 @@ function buildAddOffer(offers, offerNames, targetStream) {
         }
     });
 
-    wrapper.appendChild(select);
+    wrapper.appendChild(input);
+    wrapper.appendChild(datalist);
     wrapper.appendChild(button);
 
     return wrapper;
@@ -211,6 +299,8 @@ function buildOffersTable(stream, offerNames) {
         const row = document.createElement("tr");
         if (entry.pending) {
             row.className = "stream-item__offers-row--pending";
+        } else if (entry.archived) {
+            row.className = "stream-item__offers-row--archived";
         }
 
         const nameCell = document.createElement("td");
@@ -227,6 +317,7 @@ function buildOffersTable(stream, offerNames) {
         const pinCheckbox = document.createElement("input");
         pinCheckbox.type = "checkbox";
         pinCheckbox.checked = entry.pinned;
+        pinCheckbox.disabled = entry.archived;
         pinCheckbox.setAttribute(
             "aria-label",
             entry.pinned ? `Открепить ${entry.offerName}` : `Закрепить ${entry.offerName}`
@@ -242,14 +333,13 @@ function buildOffersTable(stream, offerNames) {
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
         removeBtn.className = "stream-item__offer-remove";
-        removeBtn.textContent = "Удалить";
-        removeBtn.disabled = !entry.pending;
-        if (entry.pending) {
-            removeBtn.setAttribute("aria-label", `Удалить ${entry.offerName}`);
+        if (entry.archived) {
+            removeBtn.textContent = "Bring back";
+            removeBtn.setAttribute("aria-label", `Вернуть ${entry.offerName}`);
             removeBtn.addEventListener("click", async () => {
                 removeBtn.disabled = true;
                 try {
-                    await removeOfferAndRecalculate(stream, index);
+                    await bringBackOfferAndRecalculate(stream, offerNames, index);
                     renderStreams(cachedStreams, cachedOfferNames, cachedOffers);
                 } catch (error) {
                     alert(`Не удалось пересчитать доли: ${error.message}`);
@@ -257,7 +347,22 @@ function buildOffersTable(stream, offerNames) {
                 }
             });
         } else {
-            removeBtn.title = "Пока недоступно";
+            removeBtn.textContent = "Удалить";
+            removeBtn.setAttribute("aria-label", `Удалить ${entry.offerName}`);
+            removeBtn.addEventListener("click", async () => {
+                removeBtn.disabled = true;
+                try {
+                    if (entry.pending) {
+                        await removeOfferAndRecalculate(stream, index);
+                    } else {
+                        await archiveOfferAndRecalculate(stream, offerNames, index);
+                    }
+                    renderStreams(cachedStreams, cachedOfferNames, cachedOffers);
+                } catch (error) {
+                    alert(`Не удалось пересчитать доли: ${error.message}`);
+                    removeBtn.disabled = false;
+                }
+            });
         }
         actionCell.appendChild(removeBtn);
         row.appendChild(actionCell);
@@ -278,6 +383,7 @@ function renderStreams(streams, offerNames, offers) {
         empty.className = "streams-list__empty";
         empty.textContent = "Стримы не найдены";
         streamsList.appendChild(empty);
+        updateToolbarVisibility();
         return;
     }
 
@@ -305,6 +411,8 @@ function renderStreams(streams, offerNames, offers) {
         line.textContent = stream.name;
         streamsList.appendChild(line);
     }
+
+    updateToolbarVisibility();
 }
 
 async function loadStreams() {
@@ -352,6 +460,7 @@ async function loadStreams() {
 fetchKtBtn.addEventListener("click", async () => {
     fetchKtBtn.disabled = true;
     clearAllOffersState();
+    setUnpushedChanges(false);
     await loadStreams();
     fetchKtBtn.disabled = false;
 });
@@ -360,11 +469,26 @@ clearBtn.addEventListener("click", async () => {
     clearBtn.disabled = true;
     try {
         await clearAllPending();
+        setUnpushedChanges(false);
         renderStreams(cachedStreams, cachedOfferNames, cachedOffers);
     } catch (error) {
         alert(`Не удалось пересчитать доли: ${error.message}`);
     } finally {
         clearBtn.disabled = false;
+    }
+});
+
+pushKtBtn.addEventListener("click", async () => {
+    pushKtBtn.disabled = true;
+    try {
+        await pushAllPending();
+        clearAllOffersState();
+        setUnpushedChanges(false);
+        await loadStreams();
+    } catch (error) {
+        alert(`Не удалось отправить в Keitaro: ${error.message}`);
+    } finally {
+        pushKtBtn.disabled = false;
     }
 });
 

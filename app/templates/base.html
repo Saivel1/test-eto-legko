@@ -8,7 +8,7 @@
     {% block head %}{% endblock %}
 </head>
 <body>
-    <div class="page">
+    <div class="page{% block page_class %}{% endblock %}">
         {% block content %}{% endblock %}
     </div>
     {% block scripts %}{% endblock %}

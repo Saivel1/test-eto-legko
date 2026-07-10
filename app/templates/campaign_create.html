@@ -2,38 +2,52 @@
 
 {% block title %}Создание кампании{% endblock %}
 
+{% block page_class %} page--wide{% endblock %}
+
 {% block content %}
-<h1>Создание кампании</h1>
+<div class="layout">
+    <div class="layout__main">
+        <h1>Создание кампании</h1>
 
-<form id="campaign-form">
-    <div class="field">
-        <label for="name">Название кампании</label>
-        <input type="text" id="name" name="name" placeholder="Введите название" required>
+        <form id="campaign-form">
+            <div class="field">
+                <label for="name">Название кампании</label>
+                <input type="text" id="name" name="name" placeholder="Введите название" required>
+            </div>
+
+            <div class="field">
+                <label for="offer">Оффер</label>
+                <select id="offer" name="offer" required>
+                    <option value="" disabled selected>Загрузка...</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="geo-search">Гео (можно выбрать несколько)</label>
+                <input type="text" id="geo-search" placeholder="Поиск по стране...">
+                <div id="geo-pins" class="geo-pins" hidden>
+                    <div id="geo-pins-list" class="geo-pins__list"></div>
+                    <button type="button" id="geo-pins-clear" class="geo-pins__clear">Очистить всё</button>
+                </div>
+                <div id="geo-list" class="geo-list">
+                    <p class="geo-list__loading">Загрузка...</p>
+                </div>
+            </div>
+
+            <button type="submit">Создать</button>
+        </form>
+
+        <pre id="payload-preview" class="payload-preview" hidden></pre>
     </div>
 
-    <div class="field">
-        <label for="offer">Оффер</label>
-        <select id="offer" name="offer" required>
-            <option value="" disabled selected>Загрузка...</option>
-        </select>
-    </div>
+    <aside class="layout__sidebar">
+        <h2 class="campaign-list__title">Кампании</h2>
 
-    <div class="field">
-        <label for="geo-search">Гео (можно выбрать несколько)</label>
-        <input type="text" id="geo-search" placeholder="Поиск по стране...">
-        <div id="geo-pins" class="geo-pins" hidden>
-            <div id="geo-pins-list" class="geo-pins__list"></div>
-            <button type="button" id="geo-pins-clear" class="geo-pins__clear">Очистить всё</button>
+        <div id="campaign-list" class="campaign-list">
+            <p class="campaign-list__loading">Загрузка...</p>
         </div>
-        <div id="geo-list" class="geo-list">
-            <p class="geo-list__loading">Загрузка...</p>
-        </div>
-    </div>
-
-    <button type="submit">Создать</button>
-</form>
-
-<pre id="payload-preview" class="payload-preview" hidden></pre>
+    </aside>
+</div>
 {% endblock %}
 
 {% block scripts %}

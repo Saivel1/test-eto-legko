@@ -18,8 +18,44 @@ body {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
+.page--wide {
+    max-width: 760px;
+}
+
+.layout {
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+}
+
+.layout__main {
+    flex: 1;
+    min-width: 0;
+}
+
+.layout__sidebar {
+    flex: 0 0 240px;
+    min-width: 0;
+}
+
+@media (max-width: 640px) {
+    .layout {
+        flex-direction: column;
+    }
+
+    .layout__sidebar {
+        flex-basis: auto;
+        width: 100%;
+    }
+}
+
 h1 {
     font-size: 20px;
+    margin: 0 0 12px;
+}
+
+h2 {
+    font-size: 16px;
     margin: 0 0 12px;
 }
 
@@ -59,6 +95,15 @@ h1 {
 
 .page-toolbar__button--danger:hover:not(:disabled) {
     background: #fdecea;
+}
+
+.page-toolbar__button--primary {
+    background: #2f6fed;
+    color: #fff;
+}
+
+.page-toolbar__button--primary:hover:not(:disabled) {
+    background: #2559c7;
 }
 
 .field {
@@ -194,7 +239,7 @@ button[type="submit"]:hover {
     padding: 12px 0;
 }
 
-.add-offer__select {
+.add-offer__input {
     flex: 1;
     min-width: 0;
     width: auto;
@@ -213,8 +258,14 @@ button[type="submit"]:hover {
     white-space: nowrap;
 }
 
-.add-offer__button:hover {
+.add-offer__button:hover:not(:disabled) {
     background: #2559c7;
+}
+
+.add-offer__button:disabled,
+.add-offer__input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .streams-list__loading,
@@ -278,6 +329,15 @@ button[type="submit"]:hover {
     color: #6b5900;
 }
 
+.stream-item__offers-row--archived td {
+    color: #aaa;
+    text-decoration: line-through;
+}
+
+.stream-item__offers-row--archived .stream-item__share {
+    color: #aaa;
+}
+
 .stream-item__offers-table th:nth-child(2),
 .stream-item__offers-table td:nth-child(2) {
     width: 60px;
@@ -330,4 +390,28 @@ button[type="submit"]:hover {
     font-size: 12px;
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+.campaign-list__loading,
+.campaign-list__empty {
+    color: #888;
+    font-size: 13px;
+    margin: 0;
+}
+
+.campaign-list__item {
+    display: block;
+    padding: 10px 0;
+    border-bottom: 1px solid #e4e6ea;
+    font-size: 14px;
+    color: #2559c7;
+    text-decoration: none;
+}
+
+.campaign-list__item:last-child {
+    border-bottom: none;
+}
+
+.campaign-list__item:hover {
+    text-decoration: underline;
 }

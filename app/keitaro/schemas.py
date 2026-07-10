@@ -24,6 +24,9 @@ class Offers(BaseModel):
     offer_id: int
     share: int
 
+    pinned: bool = False
+    archived: bool = False
+
 
 class CreateStreamRequestKeitaro(BaseModel):
     model_config = ConfigDict(populate_by_name=True)

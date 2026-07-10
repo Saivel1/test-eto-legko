@@ -6,6 +6,7 @@ const geoPinsList = document.getElementById("geo-pins-list");
 const geoPinsClear = document.getElementById("geo-pins-clear");
 const form = document.getElementById("campaign-form");
 const payloadPreview = document.getElementById("payload-preview");
+const campaignList = document.getElementById("campaign-list");
 
 let geos = {};
 const selectedGeos = new Set();
@@ -102,6 +103,50 @@ async function loadDefaults() {
     renderGeos(Object.entries(geos));
 }
 
+function renderCampaigns(campaigns) {
+    campaignList.innerHTML = "";
+
+    if (campaigns.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "campaign-list__empty";
+        empty.textContent = "Кампаний пока нет";
+        campaignList.appendChild(empty);
+        return;
+    }
+
+    for (const campaign of campaigns) {
+        const item = document.createElement("a");
+        item.className = "campaign-list__item";
+        item.href = `/campaigns/${campaign.campaign_id}/streams`;
+        item.textContent = campaign.name;
+        campaignList.appendChild(item);
+    }
+}
+
+async function loadCampaigns() {
+    try {
+        const response = await fetch("/api/v1/campaigns");
+        const data = await response.json();
+
+        if (!response.ok) {
+            campaignList.innerHTML = "";
+            const error = document.createElement("p");
+            error.className = "campaign-list__empty";
+            error.textContent = `Ошибка: ${JSON.stringify(data.detail ?? data)}`;
+            campaignList.appendChild(error);
+            return;
+        }
+
+        renderCampaigns(data);
+    } catch (error) {
+        campaignList.innerHTML = "";
+        const errorEl = document.createElement("p");
+        errorEl.className = "campaign-list__empty";
+        errorEl.textContent = `Ошибка запроса: ${error}`;
+        campaignList.appendChild(errorEl);
+    }
+}
+
 geoSearch.addEventListener("input", (event) => {
     renderGeos(filterGeos(event.target.value));
 });
@@ -140,17 +185,8 @@ form.addEventListener("submit", async (event) => {
             return;
         }
 
-        payloadPreview.textContent = "";
-        payloadPreview.append(`Кампания создана, id: ${data}. `);
-        const streamsLink = document.createElement("a");
-        streamsLink.href = `/campaigns/${data}/streams`;
-        streamsLink.textContent = "Посмотреть стримы";
-        payloadPreview.appendChild(streamsLink);
-
-        form.reset();
-        selectedGeos.clear();
-        renderPins();
-        renderGeos(filterGeos(geoSearch.value));
+        payloadPreview.textContent = `Кампания создана, id: ${data}. Переход к стримам...`;
+        window.location.href = `/campaigns/${data}/streams`;
     } catch (error) {
         payloadPreview.textContent = `Ошибка запроса: ${error}`;
     } finally {
@@ -159,3 +195,4 @@ form.addEventListener("submit", async (event) => {
 });
 
 loadDefaults();
+loadCampaigns();
